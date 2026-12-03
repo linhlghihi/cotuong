@@ -1,0 +1,39 @@
+name: Visual Studio build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Download SFML 3.1.0 (Visual C++ 2022 x64)
+        shell: pwsh
+        run: |
+          $sdkZip = Join-Path $env:RUNNER_TEMP 'sfml.zip'
+          $sdkDir = Join-Path $env:RUNNER_TEMP 'sfml-sdk'
+          Invoke-WebRequest 'https://www.sfml-dev.org/files/SFML-3.1.0-windows-vc17-64-bit.zip' -OutFile $sdkZip
+          Expand-Archive $sdkZip -DestinationPath $sdkDir
+          $sdkRoot = Join-Path $sdkDir 'SFML-3.1.0'
+          if (!(Test-Path "$sdkRoot/include/SFML/Graphics.hpp")) { throw 'SFML SDK was not extracted correctly' }
+          "SFML_ROOT=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build solution with MSBuild
+        shell: pwsh
+        run: msbuild GAME_CT.sln /m /p:Configuration=${{ matrix.configuration }} /p:Platform=x64 "/p:SFMLRoot=$env:SFML_ROOT"
+      - name: Test core, AI and storage
+        shell: pwsh
+        run: '& "./build/vs/x64/${{ matrix.configuration }}/CoreTests.exe"'
+      - uses: actions/upload-artifact@v4
+        if: matrix.configuration == 'Release'
+        with:
+          name: CoTuong-Windows-x64
+          path: |
+            build/vs/x64/Release/cotuong.exe
+            build/vs/x64/Release/*.dll
+            build/vs/x64/Release/assets/

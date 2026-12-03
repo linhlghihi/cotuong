@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals"><VCProjectVersion>17.0</VCProjectVersion><Keyword>Win32Proj</Keyword><ProjectGuid>{A7C1B239-ED78-553D-9234-98CF211F9FCD}</ProjectGuid><RootNamespace>UITests</RootNamespace><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup><UseSFML>true</UseSFML><TargetName>UITests</TargetName></PropertyGroup>
+  <ImportGroup Label="PropertySheets"><Import Project="VisualStudio.props" /></ImportGroup>
+  <PropertyGroup><LocalDebuggerCommandArguments>"$(OutDir)assets"</LocalDebuggerCommandArguments></PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="src\ai\Strategy.cpp" />
+    <ClCompile Include="src\core\Board.cpp" />
+    <ClCompile Include="src\core\Game.cpp" />
+    <ClCompile Include="src\core\Piece.cpp" />
+    <ClCompile Include="src\core\Rules.cpp" />
+    <ClCompile Include="src\storage\GameStore.cpp" />
+    <ClCompile Include="src\ui\BoardView.cpp" />
+    <ClCompile Include="src\ui\Effects.cpp" />
+    <ClCompile Include="src\ui\GameUI.cpp" />
+    <ClCompile Include="src\ui\Graphics.cpp" />
+    <ClCompile Include="src\ui\Resources.cpp" />
+    <ClCompile Include="tests\UITests.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ai\Strategy.h" />
+    <ClInclude Include="src\core\Board.h" />
+    <ClInclude Include="src\core\Game.h" />
+    <ClInclude Include="src\core\Piece.h" />
+    <ClInclude Include="src\core\Rules.h" />
+    <ClInclude Include="src\core\Types.h" />
+    <ClInclude Include="src\storage\GameStore.h" />
+    <ClInclude Include="src\ui\BoardView.h" />
+    <ClInclude Include="src\ui\Effects.h" />
+    <ClInclude Include="src\ui\GameUI.h" />
+    <ClInclude Include="src\ui\Graphics.h" />
+    <ClInclude Include="src\ui\Resources.h" />
+  </ItemGroup>
+  <ItemGroup><None Include="VisualStudio.props" /><None Include="README.md" /></ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

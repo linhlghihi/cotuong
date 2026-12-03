@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <GameRoot>$(MSBuildThisFileDirectory)</GameRoot>
+    <OutDir>$(GameRoot)build\vs\$(Platform)\$(Configuration)\</OutDir>
+    <OutDir Condition="'$(MSBuildProjectName)'=='UITests'">$(GameRoot)build\vs\$(Platform)\$(Configuration)\tests\ui\</OutDir>
+    <IntDir>$(GameRoot)build\vs\obj\$(MSBuildProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <SFMLDebugSuffix Condition="'$(Configuration)'=='Debug'">-d</SFMLDebugSuffix>
+    <SFMLDebugSuffix Condition="'$(Configuration)'!='Debug'"></SFMLDebugSuffix>
+  </PropertyGroup>
+  <PropertyGroup Label="UserMacros">
+    <!-- Set SFML_ROOT in Windows, pass /p:SFMLRoot=..., or edit the fallback below. -->
+    <SFMLRoot Condition="'$(SFMLRoot)'=='' and '$(SFML_ROOT)'!=''">$(SFML_ROOT)</SFMLRoot>
+    <SFMLRoot Condition="'$(SFMLRoot)'=='' and Exists('$(GameRoot)external\SFML-3.1.0\include\SFML\Graphics.hpp')">$(GameRoot)external\SFML-3.1.0</SFMLRoot>
+    <SFMLRoot Condition="'$(SFMLRoot)'==''">E:\SFML-3.1.0</SFMLRoot>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(GameRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <TargetMachine>MachineX64</TargetMachine>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link><EnableCOMDATFolding>true</EnableCOMDATFolding><OptimizeReferences>true</OptimizeReferences></Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(UseSFML)'=='true'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SFMLRoot)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(SFMLRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>sfml-graphics$(SFMLDebugSuffix).lib;sfml-window$(SFMLDebugSuffix).lib;sfml-audio$(SFMLDebugSuffix).lib;sfml-system$(SFMLDebugSuffix).lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup Condition="'$(UseSFML)'=='true'">
+    <SFMLLinkLibrary Include="$(SFMLRoot)\lib\sfml-graphics$(SFMLDebugSuffix).lib;$(SFMLRoot)\lib\sfml-window$(SFMLDebugSuffix).lib;$(SFMLRoot)\lib\sfml-audio$(SFMLDebugSuffix).lib;$(SFMLRoot)\lib\sfml-system$(SFMLDebugSuffix).lib" />
+    <SFMLRuntime Include="$(SFMLRoot)\bin\sfml-graphics$(SFMLDebugSuffix)-3.dll;$(SFMLRoot)\bin\sfml-window$(SFMLDebugSuffix)-3.dll;$(SFMLRoot)\bin\sfml-audio$(SFMLDebugSuffix)-3.dll;$(SFMLRoot)\bin\sfml-system$(SFMLDebugSuffix)-3.dll" />
+  </ItemGroup>
+  <Target Name="ValidateSFML" BeforeTargets="PrepareForBuild" Condition="'$(UseSFML)'=='true'">
+    <Error Condition="!Exists('$(SFMLRoot)\include\SFML\Graphics.hpp')" Text="SFML SDK not found. Edit SFMLRoot in VisualStudio.props or set SFML_ROOT. Use SFML 3 Visual C++ 2022 x64 (dynamic libraries)." />
+    <Error Condition="!Exists('%(SFMLLinkLibrary.Identity)')" Text="Missing SFML library: %(SFMLLinkLibrary.Identity). Check Debug/Release, x64 and the SDK path." />
+    <Error Condition="!Exists('%(SFMLRuntime.Identity)')" Text="Missing SFML runtime DLL: %(SFMLRuntime.Identity). Use the complete SFML 3 SDK." />
+  </Target>
+  <Target Name="CopyGameRuntime" AfterTargets="Build" Condition="'$(UseSFML)'=='true'">
+    <ItemGroup><GameAsset Include="$(GameRoot)assets\**\*" /></ItemGroup>
+    <Copy SourceFiles="@(SFMLRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(GameAsset)" DestinationFiles="@(GameAsset->'$(OutDir)assets\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

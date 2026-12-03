@@ -1,1 +1,8 @@
 .DS_Store
+build/
+out/
+.vs/
+*.user
+__pycache__/
+*.vcxproj.user
+external/
