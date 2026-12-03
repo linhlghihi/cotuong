@@ -102,6 +102,10 @@ void GameUI::background(bool menu) {
             {0, 0, Width, Height}, {0, 0}, 0, WHITE);
         DrawRectangle(0, 0, static_cast<int>(Width), static_cast<int>(Height), Fade(Ink, 0.4f));
     }
+    if (screen_ == Screen::About) {
+        DrawRectangleRoundedLinesEx({16, 16, Width - 32, Height - 32}, 0.025f, 8, 2, Border);
+        return;
+    }
     DrawLine(48, 78, 1552, 78, Border);
     text("CỜ TƯỚNG", 56, 29, 25, TextYellow);
     text("CHƠI CỜ TƯỚNG", 1115, 35, 16, TextYellow);
@@ -208,7 +212,8 @@ void GameUI::drawMenu() {
     }
     if (button({115, 604, 160, 49}, "Tải ván cờ")) { saving_ = false; openScreen(Screen::Slots); }
     if (button({290, 604, 165, 49}, "Cài đặt")) openScreen(Screen::Settings);
-    if (button({115, 668, 340, 49}, "Thoát")) openDialog(Dialog::Quit);
+    if (button({115, 668, 340, 49}, "About")) openScreen(Screen::About);
+    if (button({115, 732, 340, 49}, "Thoát")) openDialog(Dialog::Quit);
     DrawCircleLines(1130, 440, 184, Fade(Gold, 0.3f));
     DrawCircleLines(1130, 440, 174, Fade(Gold, 0.2f));
     Texture2D hero = resources_.pieceTexture(Side::Red, PieceType::General);
@@ -218,6 +223,23 @@ void GameUI::drawMenu() {
         textureFill(hero, {1130 - width / 2, 440 - height / 2, width, height});
     }
     centered("Chơi với máy hoặc chơi hai người", {850, 667, 560, 40}, 23, TextYellow);
+}
+void GameUI::drawAbout() {
+    constexpr Color Cream{239, 225, 184, 255};
+    constexpr Color Credits{220, 255, 159, 255};
+    centered("ABOUT", {280, 45, 1040, 140}, 100, Cream);
+
+    const Rectangle card{280, 215, 1040, 615};
+    DrawRectangleRounded(card, 0.025f, 8, Color{45, 17, 24, 165});
+    DrawRectangleRoundedLinesEx(card, 0.025f, 8, 2, Gold);
+    centered("Giảng viên hướng dẫn:", {320, 255, 960, 50}, 32, Credits);
+    centered("TS. Trương Toàn Thịnh", {320, 310, 960, 55}, 40, Credits);
+    centered("Nhóm sinh viên thực hiện:", {320, 415, 960, 50}, 32, Credits);
+    centered("Nhóm 3 - 25CGD1", {320, 470, 960, 55}, 40, Credits);
+    centered("Thành viên:", {320, 565, 960, 45}, 32, Credits);
+    centered("Lê Thuỳ Dân  -  25310003", {320, 615, 960, 50}, 38, Credits);
+    centered("Lê Gia Linh  -  25310054", {320, 670, 960, 50}, 38, Credits);
+    if (button({630, 745, 340, 58}, "QUAY LẠI", true)) screen_ = returnScreen_;
 }
 void GameUI::drawSetup() {
     panel({360, 120, 880, 706});
@@ -464,6 +486,7 @@ void GameUI::frame(float elapsed) {
     background(screen_ == Screen::Menu);
     switch (screen_) {
         case Screen::Menu: drawMenu(); break;
+        case Screen::About: drawAbout(); break;
         case Screen::Setup: drawSetup(); break;
         case Screen::Playing: drawPlaying(); break;
         case Screen::Settings: drawSettings(); break;

@@ -8,7 +8,7 @@
 #include <optional>
 
 namespace chess::ui {
-enum class Screen { Menu, Setup, Playing, Slots, Settings };
+enum class Screen { Menu, Setup, Playing, Slots, Settings, About };
 enum class Dialog { None, Quit, Menu, Resign, Draw };
 class GameUI {
 public:
@@ -72,6 +72,7 @@ private:
     void loadSettings();
     void saveSettings();
     void drawMenu();
+    void drawAbout();
     void drawSetup();
     void drawPlaying();
     void drawSettings();
