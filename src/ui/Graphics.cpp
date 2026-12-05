@@ -1,10 +1,13 @@
 #include "ui/Graphics.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -20,6 +23,17 @@
 #endif
 
 namespace chess::ui {
+struct FontData {
+    struct TextEntry {
+        sf::Text text;
+        std::uint64_t lastUsed;
+    };
+
+    sf::Font font;
+    std::map<std::tuple<std::string, unsigned, float>, TextEntry> texts;
+    std::uint64_t textAccessCount = 0;
+};
+
 namespace {
 std::unique_ptr<sf::RenderWindow> window;
 sf::RenderTarget* target = nullptr;
@@ -57,11 +71,29 @@ void handleEvent(const sf::Event& event, bool input) {
     if (const auto* moved=event.getIf<sf::Event::MouseMoved>()) mouse={float(moved->position.x),float(moved->position.y)};
     if (const auto* scroll=event.getIf<sf::Event::MouseWheelScrolled>()) wheel+=scroll->delta;
 }
-sf::Text makeText(const Font& font,const char* value,float size,float spacing) {
-    sf::Text text(*font.native,sf::String::fromUtf8(value,value+std::strlen(value)),static_cast<unsigned>(std::round(size)));
-    const float space=font.native->getGlyph(U' ',text.getCharacterSize(),false).advance;
-    if (space>0) text.setLetterSpacing(1.0f+spacing/(space/3.0f));
-    return text;
+sf::Text& cachedText(const Font& font, const char* value, float size, float spacing) {
+    constexpr std::size_t maxCachedTexts = 512;
+    auto& data = *font.data;
+    const auto characterSize = static_cast<unsigned>(std::round(size));
+    auto key = std::make_tuple(std::string(value), characterSize, spacing);
+    const auto access = ++data.textAccessCount;
+    auto cached = data.texts.find(key);
+    if (cached != data.texts.end()) {
+        cached->second.lastUsed = access;
+        return cached->second.text;
+    }
+
+    // Keep common labels cached as clocks and move history introduce new strings.
+    if (data.texts.size() == maxCachedTexts) {
+        auto oldest = std::min_element(data.texts.begin(), data.texts.end(),
+            [](const auto& a, const auto& b) { return a.second.lastUsed < b.second.lastUsed; });
+        data.texts.erase(oldest);
+    }
+
+    sf::Text text(data.font, sf::String::fromUtf8(value, value + std::strlen(value)), characterSize);
+    const float space = data.font.getGlyph(U' ', characterSize, false).advance;
+    if (space > 0) text.setLetterSpacing(1.0f + spacing / (space / 3.0f));
+    return data.texts.emplace(std::move(key), FontData::TextEntry{std::move(text), access}).first->second.text;
 }
 sf::ConvexShape rounded(Rectangle rect,float roundness,int segments) {
     const float radius=std::min(rect.width,rect.height)*std::clamp(roundness,0.0f,1.0f)/2;
@@ -140,7 +172,11 @@ Texture2D LoadTexture(const char* path) {
 }
 void UnloadTexture(Texture2D& texture) {texture={};}
 void SetTextureFilter(Texture2D texture,int) {if(texture.native)texture.native->setSmooth(true);if(texture.render)texture.render->setSmooth(true);}
-Font LoadFont(const char* path) {auto font=std::make_shared<sf::Font>();if(!font->openFromFile(path))throw std::runtime_error(std::string("Cannot load font: ")+path);return {font};}
+Font LoadFont(const char* path) {
+    auto data = std::make_shared<FontData>();
+    if (!data->font.openFromFile(path)) throw std::runtime_error(std::string("Cannot load font: ") + path);
+    return {std::move(data)};
+}
 void UnloadFont(Font& font) {font={};}
 RenderTexture2D LoadRenderTexture(int w,int h) {
     auto rt=std::make_shared<sf::RenderTexture>(sf::Vector2u{unsigned(w),unsigned(h)});
@@ -188,13 +224,13 @@ void DrawTexturePro(Texture2D texture,Rectangle s,Rectangle d,Vector2 origin,flo
     target->draw(vertices,6,sf::PrimitiveType::Triangles,draw);
 }
 Vector2 MeasureTextEx(const Font& font,const char* value,float size,float spacing) {
-    auto text=makeText(font,value,size,spacing);auto bounds=text.getLocalBounds();
+    auto bounds = cachedText(font, value, size, spacing).getLocalBounds();
     return {bounds.size.x,size};
 }
 void DrawTextEx(const Font& font,const char* value,Vector2 position,float size,float spacing,Color color) {
-    auto text=makeText(font,value,size,spacing);
+    auto& text = cachedText(font, value, size, spacing);
     // Align all strings by font ascent, rather than their individual glyph bounds.
-    const float ascent=font.native->getGlyph(U'H',text.getCharacterSize(),false).bounds.position.y+text.getCharacterSize();
+    const float ascent=font.data->font.getGlyph(U'H',text.getCharacterSize(),false).bounds.position.y+text.getCharacterSize();
     text.setPosition({position.x,position.y-ascent});text.setFillColor(color);target->draw(text,states);
 }
 void DrawRectangle(int x,int y,int w,int h,Color color) {sf::RectangleShape shape({float(w),float(h)});shape.setPosition({float(x),float(y)});shape.setFillColor(color);target->draw(shape,states);}

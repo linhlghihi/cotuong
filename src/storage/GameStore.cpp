@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
+#include <memory>
 #include <stdexcept>
 
 namespace chess {
@@ -10,6 +11,13 @@ void require(bool condition) { if (!condition) throw std::runtime_error("Tệp l
 bool validMinutes(int minutes) { return minutes == 0 || minutes == 5 || minutes == 10 || minutes == 15; }
 }
 std::filesystem::path GameStore::userDirectory() {
+#if defined(_WIN32) && defined(_MSC_VER)
+    wchar_t* value = nullptr;
+    const auto status = _wdupenv_s(&value, nullptr, L"LOCALAPPDATA");
+    const std::unique_ptr<wchar_t, decltype(&std::free)> root(value, &std::free);
+    if (status != 0 || !root) throw std::runtime_error("Không tìm thấy thư mục người dùng.");
+    return std::filesystem::path(root.get()) / "CoTuong";
+#else
 #ifdef _WIN32
     const char* root = std::getenv("LOCALAPPDATA");
 #else
@@ -22,6 +30,7 @@ std::filesystem::path GameStore::userDirectory() {
     return std::filesystem::path(root) / "Library" / "Application Support" / "CoTuong";
 #else
     return std::filesystem::path(root) / ".local" / "share" / "CoTuong";
+#endif
 #endif
 }
 void GameStore::save(const Game& game, const std::filesystem::path& path) {

@@ -18,7 +18,8 @@ struct Texture2D {
     std::shared_ptr<sf::RenderTexture> render;
     const sf::Texture& get() const { return render ? render->getTexture() : *native; }
 };
-struct Font { std::shared_ptr<sf::Font> native; };
+struct FontData;
+struct Font { std::shared_ptr<FontData> data; };
 struct RenderTexture2D { Texture2D texture; };
 struct Shader { unsigned id = 0; std::shared_ptr<sf::Shader> native; };
 struct Camera2D { Vector2 offset, target; float rotation, zoom; };
