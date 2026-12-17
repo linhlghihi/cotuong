@@ -4,6 +4,7 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <memory>
+#include <vector>
 
 namespace chess::ui {
 struct Vector2 { float x = 0, y = 0; };
@@ -42,6 +43,8 @@ void ToggleFullscreen();
 int GetScreenWidth();
 int GetScreenHeight();
 float GetFrameTime();
+// Wall time in display(), including swap/driver waits and the optional FPS cap.
+float GetDisplayTime();
 const char* GetApplicationDirectory();
 void PollInput();
 bool WindowShouldClose();
@@ -49,6 +52,7 @@ bool IsKeyPressed(sf::Keyboard::Key key);
 bool IsMouseButtonPressed(sf::Mouse::Button button);
 Vector2 GetMousePosition();
 float GetMouseWheelMove();
+const std::vector<sf::Event>& GetTextInput();
 // Tests inject actual SFML event types through the same handler as OS events.
 void EnableTestInput(bool enabled);
 void InjectEvent(const sf::Event& event);

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
+#include <string_view>
 
 using namespace chess;
 using namespace chess::ui;
@@ -31,6 +32,10 @@ void key(GameUI& app, sf::Keyboard::Key code) {
     InjectEvent(sf::Event::KeyPressed{code});
     app.frame(1.0f / 60);
     InjectEvent(sf::Event::KeyReleased{code});
+    app.frame(1.0f / 60);
+}
+void type(GameUI& app, std::u32string_view value) {
+    for (char32_t character : value) InjectEvent(sf::Event::TextEntered{character});
     app.frame(1.0f / 60);
 }
 }
@@ -84,15 +89,31 @@ int main(int argc, char** argv) {
         auto savedKey = app.game()->board().key(app.game()->turn());
         click(app, 1160, 660);
         require(app.screen() == Screen::Slots, "save screen");
-        click(app, 1060, 345);
-        require(std::filesystem::exists(directory / "slot1.ctg"), "save slot");
+        click(app, 1060, 374);
+        require(app.screen() == Screen::Slots && !std::filesystem::exists(directory / "slot1.ctg"), "save requires a name");
+        key(app, KEY_Q);
+        type(app, U"  Quân Đỏx");
+        key(app, sf::Keyboard::Key::Backspace);
+        type(app, U"  ");
+        click(app, 1060, 374);
+        require(app.screen() == Screen::Playing && GameStore::savedName(directory / "slot1.ctg") == "Quân Đỏ",
+            "save Vietnamese name and trim spaces without opening quit dialog");
+        click(app, 1160, 660);
+        type(app, U"Ván cuối trang");
+        click(app, 1090, 679);
+        click(app, 1090, 679);
+        click(app, 1060, 599);
+        require(GameStore::savedName(directory / "slot12.ctg") == "Ván cuối trang", "save to slot 12");
+        require(GameStore::savedName(directory / "slot1.ctg") == "Quân Đỏ", "saving another slot preserves first name");
         click(app, 410, 370);
         click(app, 410, 435);
         frames(app, 20);
         require(app.game()->history().size() == 2, "black move");
         click(app, 1410, 660);
-        click(app, 1060, 345);
-        require(app.game()->board().key(app.game()->turn()) == savedKey, "load restores game");
+        click(app, 1090, 679);
+        click(app, 1090, 679);
+        click(app, 1060, 599);
+        require(app.game()->board().key(app.game()->turn()) == savedKey, "load slot 12 restores game");
         click(app, 1290, 605);
         require(app.game()->paused(), "replay pauses");
         click(app, 1120, 655);

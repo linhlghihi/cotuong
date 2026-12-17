@@ -115,7 +115,7 @@ void persistence() {
     game.tryMove({{7, 1}, {0, 1}});
     game.tick(2);
     GameStore::save(game, file);
-    GameStore::save(game, file);
+    check(GameStore::savedName(file).empty(), "legacy save has no name");
     auto loaded = GameStore::load(file);
     check(loaded->board().key(loaded->turn()) == game.board().key(game.turn()), "save roundtrip");
     check(loaded->clock().values() == game.clock().values(), "clock roundtrip");
@@ -123,7 +123,9 @@ void persistence() {
     loaded->undo();
     check(loaded->clock().remaining(Side::Red) == 597, "undo after load");
     game.resign(Side::Black);
-    GameStore::save(game, file);
+    const std::string name = "Ván \"khai cuộc\" \\ Đỏ";
+    GameStore::save(game, file, name);
+    check(GameStore::savedName(file) == name, "Unicode and quoted name roundtrip when replacing a legacy slot");
     check(GameStore::load(file)->status() == GameStatus::RedWon, "terminal save");
     std::ofstream(file) << "COTUONG 999\n";
     bool rejected = false;

@@ -1,4 +1,6 @@
 #include "storage/GameStore.h"
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
@@ -9,6 +11,34 @@ namespace chess {
 namespace {
 void require(bool condition) { if (!condition) throw std::runtime_error("Tệp lưu không hợp lệ hoặc không được hỗ trợ."); }
 bool validMinutes(int minutes) { return minutes == 0 || minutes == 5 || minutes == 10 || minutes == 15; }
+bool validName(const std::string& name) {
+    return name.size() <= 240 && name.find_first_not_of(' ') != std::string::npos &&
+        std::none_of(name.begin(), name.end(), [](unsigned char byte) { return byte < 32 || byte == 127; });
+}
+std::string readHeader(std::istream& input) {
+    std::string magic;
+    int version = 0;
+    require(bool(input >> magic >> version) && magic == "COTUONG" && (version == 1 || version == 2));
+    if (version == 1) return {};
+
+    std::string name;
+    input >> std::ws;
+    require(input.peek() == '"' && bool(input >> std::quoted(name)) && validName(name));
+    return name;
+}
+std::ifstream openSave(const std::filesystem::path& path) {
+    require(std::filesystem::file_size(path) <= 2 * 1024 * 1024);
+    return std::ifstream(path);
+}
+std::filesystem::path createSaveDirectory(const std::filesystem::path& path) {
+    auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
+    std::filesystem::path directory;
+    do {
+        directory = path;
+        directory += ".tmp-" + std::to_string(suffix++);
+    } while (!std::filesystem::create_directory(directory));
+    return directory;
+}
 }
 std::filesystem::path GameStore::userDirectory() {
 #if defined(_WIN32) && defined(_MSC_VER)
@@ -33,45 +63,45 @@ std::filesystem::path GameStore::userDirectory() {
 #endif
 #endif
 }
-void GameStore::save(const Game& game, const std::filesystem::path& path) {
+void GameStore::save(const Game& game, const std::filesystem::path& path, const std::string& name) {
+    require(name.empty() || validName(name));
     if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
-    auto temporary = path;
-    temporary += ".tmp";
-    std::ofstream output(temporary);
-    require(static_cast<bool>(output));
-    const auto& config = game.config();
-    output << "COTUONG 1\n" << config.versusAI << ' ' << static_cast<int>(config.humanSide) << ' '
-        << static_cast<int>(config.difficulty) << ' ' << static_cast<int>(config.handicap) << ' '
-        << static_cast<int>(config.handicapSide) << ' ' << config.minutes << '\n';
-    output << game.history().size() << '\n' << std::setprecision(17);
-    for (const auto& record : game.history())
-        output << record.move.from.row << ' ' << record.move.from.col << ' ' << record.move.to.row << ' ' << record.move.to.col
-               << ' ' << record.clockBefore[0] << ' ' << record.clockBefore[1] << '\n';
-    output << game.clock().values()[0] << ' ' << game.clock().values()[1] << '\n'
-           << static_cast<int>(game.status()) << ' ' << std::quoted(game.reason()) << '\n';
-    output.close();
-    require(!output.fail());
-    auto backup = path;
-    backup += ".bak";
-    bool existing = std::filesystem::exists(path);
-    if (existing) {
-        std::filesystem::copy_file(path, backup, std::filesystem::copy_options::overwrite_existing);
-        std::filesystem::remove(path);
+    const auto directory = createSaveDirectory(path);
+    const auto temporary = directory / "save.ctg";
+    std::error_code cleanupError;
+    try {
+        std::ofstream output(temporary);
+        require(static_cast<bool>(output));
+        output << (name.empty() ? "COTUONG 1\n" : "COTUONG 2\n");
+        if (!name.empty()) output << std::quoted(name) << '\n';
+        const auto& config = game.config();
+        output << config.versusAI << ' ' << static_cast<int>(config.humanSide) << ' '
+            << static_cast<int>(config.difficulty) << ' ' << static_cast<int>(config.handicap) << ' '
+            << static_cast<int>(config.handicapSide) << ' ' << config.minutes << '\n';
+        output << game.history().size() << '\n' << std::setprecision(17);
+        for (const auto& record : game.history())
+            output << record.move.from.row << ' ' << record.move.from.col << ' ' << record.move.to.row << ' ' << record.move.to.col
+                   << ' ' << record.clockBefore[0] << ' ' << record.clockBefore[1] << '\n';
+        output << game.clock().values()[0] << ' ' << game.clock().values()[1] << '\n'
+               << static_cast<int>(game.status()) << ' ' << std::quoted(game.reason()) << '\n';
+        output.close();
+        require(!output.fail());
+        std::filesystem::rename(temporary, path);
     }
-    try { std::filesystem::rename(temporary, path); }
     catch (...) {
-        if (existing) std::filesystem::copy_file(backup, path, std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::remove(temporary, cleanupError);
+        std::filesystem::remove(directory, cleanupError);
         throw;
     }
-    if (existing) std::filesystem::remove(backup);
+    std::filesystem::remove(directory, cleanupError);
+}
+std::string GameStore::savedName(const std::filesystem::path& path) {
+    auto input = openSave(path);
+    return readHeader(input);
 }
 std::unique_ptr<Game> GameStore::load(const std::filesystem::path& path) {
-    require(std::filesystem::file_size(path) <= 2 * 1024 * 1024);
-    std::ifstream input(path);
-    std::string magic;
-    int version = 0;
-    input >> magic >> version;
-    require(magic == "COTUONG" && version == 1);
+    auto input = openSave(path);
+    readHeader(input);
     int ai = 0, human = 0, difficulty = 0, handicap = 0, handicapSide = 0, minutes = 0;
     input >> ai >> human >> difficulty >> handicap >> handicapSide >> minutes;
     require(input.good() && ai >= 0 && ai <= 1 && human >= 0 && human <= 1 && difficulty >= 0 && difficulty <= 2 &&

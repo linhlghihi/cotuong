@@ -1,94 +1,91 @@
-# Cờ Tướng 2D — Visual Studio
+# Cờ Tướng 2D
 
-Project C++17 dùng SFML 3, giao diện truyền thống và chữ vàng.
-Mở solution trực tiếp trong Visual Studio; không dùng CMake.
+Trò chơi cờ tướng viết bằng C++17 và SFML 3. Có chế độ hai người cùng máy và chế độ đấu với máy ở ba mức độ khó.
 
-## Mở và chạy trên Windows
+## Chơi ngay trên Windows 10/11 x64
 
-1. Cài Visual Studio với workload **Desktop development with C++**, gồm
-   **MSVC v143 (VS 2022)** và **Windows 10/11 SDK**. Nếu dùng Visual Studio mới hơn,
-   cài thêm thành phần v143 trong Visual Studio Installer để dùng cấu hình này.
-2. Dùng bộ **SFML 3.1.0 — Visual C++ 17 (2022), 64-bit**:
-   [tải SDK chính thức](https://www.sfml-dev.org/download/sfml/3.1.0/).
-   Không chọn bản MinGW hoặc 32-bit.
-3. Giải nén SFML. Project tìm theo thứ tự:
-   - thuộc tính MSBuild `SFMLRoot` nếu được truyền khi build;
-   - biến môi trường Windows `SFML_ROOT`;
-   - `external/SFML-3.1.0/` nằm cạnh solution;
-   - `E:\SFML-3.1.0` giống project cũ.
-   Có thể đổi dòng mặc định `SFMLRoot` trong **VisualStudio.props**.
-   Thư mục này phải chứa `include`, `lib`, `bin`.
-4. Mở **GAME_CT.sln** bằng **Open a project or solution**.
-5. Chọn **Debug | x64**. Nhấp phải **GAME_CT → Set as Startup Project**.
-6. **Build → Build Solution**, rồi **F5** hoặc **Ctrl+F5**.
+1. Nhận tệp `25310003_25310054.zip`.
+2. Nhấp phải vào tệp ZIP, chọn **Extract All** và giải nén toàn bộ.
+3. Mở `cotuong.exe` trong thư mục đã giải nén. Giữ các tệp DLL và thư mục `assets` cạnh `cotuong.exe`.
 
-Bản chạy nằm trong `build/vs/x64/Debug/cotuong.exe`; bản Release nằm trong
-`build/vs/x64/Release/cotuong.exe`. Build tự sao chép assets và đúng bốn DLL
-SFML tương ứng Debug/Release vào cạnh executable.
+Bản ZIP đã kèm thư viện cần thiết để chạy game. Nếu bạn nhận mã nguồn có tệp `GAME_CT.sln`, làm theo phần dưới để tạo bản chạy.
 
-Project liên kết SFML động: Debug dùng `sfml-*-d.lib` và `/MDd`, Release dùng
-`sfml-*.lib` và `/MD`. Không thêm `SFML_STATIC`, không trộn thư viện `-s` vào cấu hình này.
-Chi tiết theo [tài liệu SFML cho Visual Studio](https://www.sfml-dev.org/tutorials/3.0/getting-started/visual-studio/).
+## Build từ mã nguồn trên máy Windows
 
-## Các project trong solution
+### Cài công cụ
 
-- **GAME_CT**: game chính, gồm toàn bộ source trong `src/`.
-- **CoreTests**: kiểm thử luật, AI và lưu/tải; không phụ thuộc SFML.
-- **UITests**: kiểm thử giao diện, thao tác, replay, resize và fullscreen; cần desktop.
+1. Cài **Visual Studio 2022 Community**. Trong Visual Studio Installer, chọn **Desktop development with C++** và kiểm tra đã chọn **MSVC v143 — VS 2022 C++ x64/x86 build tools** cùng một bộ **Windows 10 SDK** hoặc **Windows 11 SDK**. [Tải Visual Studio 2022 từ Microsoft](https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history)
+2. Tải **SFML 3.1.0** dành cho **Visual C++ 17 (2022), 64-bit**. [Tải SFML 3.1.0](https://www.sfml-dev.org/download/sfml/3.1.0/)
+3. Giải nén toàn bộ mã nguồn. Tạo thư mục `external` cạnh `GAME_CT.sln` rồi giải nén thư mục `SFML-3.1.0` vào đó.
 
-Build Solution biên dịch cả ba, nhưng chỉ project được chọn làm Startup Project
-chạy khi nhấn F5. Để chạy UITests trong Visual Studio, đặt **Debugging → Command
-Arguments** thành `"$(OutDir)assets"` (đã cấu hình sẵn trong UITests.vcxproj).
-
-Trong **Developer PowerShell for Visual Studio**, có thể chạy không cần CMake:
-
-```powershell
-msbuild GAME_CT.sln /m /p:Configuration=Debug /p:Platform=x64
-.\build\vs\x64\Debug\CoreTests.exe
-.\build\vs\x64\Debug\tests\ui\UITests.exe "$PWD\build\vs\x64\Debug\tests\ui\assets"
+```text
+GAME_CT/
+├── GAME_CT.sln
+├── assets/
+├── src/
+└── external/
+    └── SFML-3.1.0/
+        ├── bin/
+        ├── include/
+        └── lib/
 ```
 
-Nếu SFML ở chỗ khác, thêm `/p:SFMLRoot="D:\Libraries\SFML-3.1.0"` vào lệnh build.
-Để chia sẻ game, dùng **Release** và gửi `cotuong.exe`, bốn DLL SFML cùng thư mục
-`assets` cạnh executable. Máy nhận cần Visual C++ Redistributable x64 phù hợp.
+Kiểm tra tệp `external/SFML-3.1.0/include/SFML/Graphics.hpp` để xác nhận đã giải nén đúng cấp thư mục.
 
-## Phạm vi kiểm tra
+### Mở và chạy bằng Visual Studio
 
-Các file project được kiểm tra XML, danh sách source/header, cấu hình Debug/Release
-và đường dẫn sao chép tài nguyên. Phiên tạo solution chạy trên macOS, không có
-MSBuild/MSVC nên chưa biên dịch hoặc chạy thử bản Windows tại đây.
-Workflow GitHub Actions dùng MSBuild trên Windows, build cả ba project và chạy
-CoreTests; UITests cần chạy trên máy có desktop. Workflow chưa được kích hoạt
-trong phiên này. Bản SFML macOS có sẵn trong `build/sfml/` được giữ nguyên.
+1. Mở `GAME_CT.sln` và chọn cấu hình **Release | x64**.
+2. Trong **Solution Explorer**, nhấp phải vào project **GAME_CT** và chọn **Set as Startup Project**.
+3. Chọn **Build → Build Solution**, sau đó nhấn **Ctrl+F5** để chạy.
 
-## Chơi game
+Bản chạy nằm tại `build\vs\x64\Release\cotuong.exe`. Quá trình build chép các DLL SFML và thư mục `assets` vào cùng thư mục.
 
-- Click quân của bên tới lượt, sau đó click vị trí đích. Dấu chấm là nước đi hợp lệ; vòng cam là nước ăn quân.
-- WASD di chuyển con trỏ; Enter chọn/đi; Esc bỏ chọn hoặc tạm dừng; Q xác nhận thoát; F11 fullscreen.
-- Hai người cùng máy hoặc AI ba mức. Có thể cầm Đen để máy đi trước.
-- Đồng hồ 5/10/15 phút hoặc không giới hạn. Animation chuyển quân không tính vào thời gian bên kế tiếp.
-- Cờ chấp Xe/Mã/Pháo trái: bên được chọn mất quân tương ứng ở cột a hoặc b, theo hướng nhìn từ bên Đỏ. Đây là quy ước cố định của đồ án.
-- Ba ô lưu; lưu giữ lịch sử, thời gian, cấu hình và kết quả. Dữ liệu trên Windows nằm trong `%LOCALAPPDATA%/CoTuong`, trên macOS trong `~/Library/Application Support/CoTuong`.
-- Lùi nước phục hồi quân bị ăn và đồng hồ ngay trước nước đi. Với AI, lùi tới lượt người. Xem lại lịch sử nước đi tự tạm dừng đồng hồ.
-- Cuộn chuột trong panel lịch sử nước đi để xem nước cũ. Chọn Tiếp tục để rời chế độ xem lại.
-- Cài đặt cho phép chỉnh nhạc/SFX, số hạt, rung và ánh sáng shader (tĩnh). Nhạc được tổng hợp nguyên bản; hình ảnh truyền thống được lấy từ project cũ. Không còn tia sét, chớp sáng hay tiếng sấm, kể cả khi nạp cấu hình cũ.
+### Build bằng PowerShell
 
-## Luật và giới hạn có chủ ý
+Mở **Developer PowerShell for VS 2022** trong thư mục chứa `GAME_CT.sln` để build và chạy game.
 
-Có đủ bảy loại quân, luật cản Mã, mắt Tượng, cung, sông, ngòi Pháo, Tốt qua sông, hai Tướng đối mặt và cấm tự chiếu. Chiếu bí hoặc hết nước hợp lệ đều thua; không thực hiện nước ăn Tướng. Hết giờ và đầu hàng cũng kết thúc ván.
+```powershell
+msbuild GAME_CT.sln /m /p:Configuration=Release /p:Platform=x64
+.\build\vs\x64\Release\cotuong.exe
+```
 
-Lặp cùng thế cờ và lượt ba lần được xử hòa theo quy ước của đồ án; **chưa triển khai luật giải đấu về chiếu dai/đuổi dai**. Hai người có thể đồng thuận hòa. AI ưu tiên dễ giải thích, không phải engine thi đấu. Chưa có chơi mạng, tài khoản, redo hoặc trình sửa thế cờ.
+Nếu đã giải nén SFML ở thư mục khác, thêm `"/p:SFMLRoot=D:\Libraries\SFML-3.1.0"` vào lệnh `msbuild` và dùng đường dẫn trên máy của bạn.
 
+## Tạo bản ZIP để gửi
 
-## Cấu trúc
+Trên máy Windows đã build thành công cấu hình **Release | x64**, cài Python 3 rồi chạy lệnh dưới đây trong thư mục chứa `GAME_CT.sln`. [Tải Python cho Windows](https://www.python.org/downloads/windows/)
 
-- `src/core`: luật và trạng thái ván cờ.
-- `src/ai`: các chiến lược AI.
-- `src/storage`: lưu/tải ván cờ.
-- `src/ui`: giao diện, tài nguyên, âm thanh và lớp vẽ SFML.
-- `src/app/main.cpp`: điểm vào của game.
-- `tests`: kiểm thử logic và giao diện.
-- `assets`: hình ảnh, font, âm thanh và shader.
+```powershell
+python tools/package_windows.py
+```
 
-`VisualStudio.props` dùng chung cấu hình C++17, UTF-8, thư mục output và SFML.
-Các file `.vcxproj.filters` chỉ nhóm source thành thư mục trong Solution Explorer.
+Sau khi đóng gói thành công, gửi trực tiếp tệp `out/25310003_25310054.zip`.
+
+## Build từ mã nguồn trên macOS
+
+Nếu chưa có công cụ biên dịch của Apple, chạy `xcode-select --install` rồi hoàn tất cài đặt. Cài Homebrew nếu máy chưa có. [Cài Homebrew](https://brew.sh/)
+
+Trong Terminal, chuyển đến thư mục chứa `GAME_CT.sln` để cài SFML, build và chạy game. [SFML trên Homebrew](https://formulae.brew.sh/formula/sfml)
+
+```bash
+brew install sfml
+bash tools/build_macos.sh && ./build/sfml/cotuong
+```
+
+## Chạy kiểm thử
+
+Trên Windows, sau khi build **Release | x64**, chạy hai lệnh sau trong thư mục chứa `GAME_CT.sln`. `UITests` mở cửa sổ game để chạy kiểm thử giao diện.
+
+```powershell
+.\build\vs\x64\Release\CoreTests.exe
+.\build\vs\x64\Release\tests\ui\UITests.exe "$PWD\build\vs\x64\Release\tests\ui\assets"
+```
+
+Trên macOS, chạy `bash tools/build_macos.sh --test` để build và chạy cả hai bộ kiểm thử.
+
+## Điều khiển và lưu ván
+
+- Dùng chuột để chọn quân và ô đích. Bạn cũng có thể dùng **WASD** để di chuyển con trỏ và **Enter** để chọn quân hoặc đi.
+- Nhấn **Esc** để bỏ chọn, tạm dừng hoặc quay về tùy màn hình. Nhấn **F11** để bật hoặc tắt toàn màn hình và **Q** để mở hộp thoại thoát.
+- Chọn **Lưu ván cờ**, nhập tên rồi chọn một trong 12 ô lưu. Trong **Tải ván cờ**, chọn ván theo tên để mở lại cùng lịch sử và đồng hồ.
+- Ván lưu và cài đặt nằm trong `%LOCALAPPDATA%\CoTuong` trên Windows và `~/Library/Application Support/CoTuong` trên macOS.

@@ -4,6 +4,7 @@
 #include "ui/BoardView.h"
 #include "ai/Strategy.h"
 #include "storage/GameStore.h"
+#include <array>
 #include <future>
 #include <optional>
 
@@ -45,6 +46,11 @@ private:
     int historyOffset_ = 0;
     int replayPly_ = -1;
     bool saving_ = false;
+    static constexpr int SlotsPerPage = 4;
+    static constexpr int SlotCount = 12;
+    std::array<std::optional<std::string>, SlotCount> slotNames_{};
+    std::u32string saveName_;
+    int slotPage_ = 0;
     bool screenWasPaused_ = false;
     bool dialogWasPaused_ = false;
     bool close_ = false;
@@ -69,6 +75,9 @@ private:
     void notify(std::string message);
     void openDialog(Dialog dialog);
     void openScreen(Screen screen);
+    void openSlots(bool saving);
+    std::filesystem::path slotPath(int slot) const;
+    void editSaveName();
     void loadSettings();
     void saveSettings();
     void drawMenu();

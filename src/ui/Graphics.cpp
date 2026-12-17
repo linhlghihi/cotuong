@@ -41,7 +41,7 @@ std::shared_ptr<sf::RenderTexture> canvas;
 sf::RenderStates states;
 sf::View priorCamera, priorScissor;
 sf::Clock frameClock;
-float frameTime = 1.0f/60;
+float frameTime = 1.0f/60, displayTime = 0;
 unsigned flags=0, nextId=1, fps=60;
 bool closeRequested=false, testInput=false, fullscreen=false;
 sf::Vector2u windowedSize{1440,810}, minimumSize{1280,720};
@@ -49,12 +49,13 @@ std::string windowTitle;
 std::set<sf::Keyboard::Key> keys;
 std::set<sf::Mouse::Button> buttons;
 std::vector<sf::Event> injected;
+std::vector<sf::Event> textInput;
 Vector2 mouse;
 float wheel=0;
 sf::Keyboard::Key exitKey=KEY_NULL;
 void configureWindow() {
     window->setKeyRepeatEnabled(false);
-    window->setFramerateLimit(fps);
+    window->setFramerateLimit((flags & FLAG_VSYNC_HINT) ? 0 : fps);
     window->setVerticalSyncEnabled((flags & FLAG_VSYNC_HINT)!=0);
     if (!fullscreen) window->setMinimumSize(minimumSize);
 }
@@ -64,7 +65,12 @@ void handleEvent(const sf::Event& event, bool input) {
         window->setView(sf::View(sf::FloatRect{{0,0},{float(resized->size.x),float(resized->size.y)}}));
     }
     if (!input) return;
-    if (const auto* key=event.getIf<sf::Event::KeyPressed>()) keys.insert(key->code);
+    if (const auto* key=event.getIf<sf::Event::KeyPressed>()) {
+        keys.insert(key->code);
+        if (key->code == sf::Keyboard::Key::Backspace ||
+            (key->code == sf::Keyboard::Key::V && (key->control || key->system))) textInput.push_back(event);
+    }
+    if (event.is<sf::Event::TextEntered>()) textInput.push_back(event);
     if (const auto* button=event.getIf<sf::Event::MouseButtonPressed>()) {
         buttons.insert(button->button); mouse={float(button->position.x),float(button->position.y)};
     }
@@ -95,17 +101,25 @@ sf::Text& cachedText(const Font& font, const char* value, float size, float spac
     if (space > 0) text.setLetterSpacing(1.0f + spacing / (space / 3.0f));
     return data.texts.emplace(std::move(key), FontData::TextEntry{std::move(text), access}).first->second.text;
 }
-sf::ConvexShape rounded(Rectangle rect,float roundness,int segments) {
+class RoundedShape final : public sf::Shape {
+public:
+    explicit RoundedShape(std::vector<sf::Vector2f> points) : points_(std::move(points)) { update(); }
+    std::size_t getPointCount() const override { return points_.size(); }
+    sf::Vector2f getPoint(std::size_t index) const override { return points_[index]; }
+private:
+    std::vector<sf::Vector2f> points_;
+};
+RoundedShape rounded(Rectangle rect,float roundness,int segments) {
     const float radius=std::min(rect.width,rect.height)*std::clamp(roundness,0.0f,1.0f)/2;
     segments=std::max(segments,2);
-    sf::ConvexShape shape(static_cast<std::size_t>(4*(segments+1)));
+    std::vector<sf::Vector2f> points(static_cast<std::size_t>(4*(segments+1)));
     const sf::Vector2f centers[]={{rect.x+rect.width-radius,rect.y+radius},{rect.x+rect.width-radius,rect.y+rect.height-radius},{rect.x+radius,rect.y+rect.height-radius},{rect.x+radius,rect.y+radius}};
     std::size_t index=0;
     for (int corner=0;corner<4;++corner) for(int step=0;step<=segments;++step) {
         float angle=(-90+corner*90+step*90.0f/segments)*3.14159265f/180;
-        shape.setPoint(index++,centers[corner]+sf::Vector2f{std::cos(angle)*radius,std::sin(angle)*radius});
+        points[index++]=centers[corner]+sf::Vector2f{std::cos(angle)*radius,std::sin(angle)*radius};
     }
-    return shape;
+    return RoundedShape(std::move(points));
 }
 }
 void SetConfigFlags(unsigned value) { flags=value; }
@@ -116,14 +130,14 @@ void InitWindow(int width,int height,const char* title) {
     configureWindow(); target=window.get(); states=sf::RenderStates{};
     closeRequested=false; fullscreen=false; (void)frameClock.restart();
 }
-void CloseWindow() { canvas.reset(); target=nullptr; window.reset(); keys.clear(); buttons.clear(); injected.clear(); }
+void CloseWindow() { canvas.reset(); target=nullptr; window.reset(); keys.clear(); buttons.clear(); injected.clear(); textInput.clear(); }
 void SetWindowSize(int w,int h) {
     window->setSize({unsigned(w),unsigned(h)});
     window->setView(sf::View(sf::FloatRect{{0,0},{float(w),float(h)}}));
 }
 void SetWindowMinSize(int w,int h) { minimumSize={unsigned(w),unsigned(h)};window->setMinimumSize(minimumSize); }
 void SetExitKey(sf::Keyboard::Key key) {exitKey=key;}
-void SetTargetFPS(int value) {fps=unsigned(std::max(0,value));if(window)window->setFramerateLimit(fps);}
+void SetTargetFPS(int value) {fps=unsigned(std::max(0,value));if(window)window->setFramerateLimit((flags & FLAG_VSYNC_HINT) ? 0 : fps);}
 void ToggleFullscreen() {
     if(!fullscreen) windowedSize=window->getSize();
     fullscreen=!fullscreen;
@@ -133,6 +147,7 @@ void ToggleFullscreen() {
 int GetScreenWidth() {return int(window->getSize().x);}
 int GetScreenHeight() {return int(window->getSize().y);}
 float GetFrameTime() {return frameTime;}
+float GetDisplayTime() {return displayTime;}
 const char* GetApplicationDirectory() {
     static std::string directory=[] {
         std::filesystem::path executable;
@@ -150,6 +165,7 @@ const char* GetApplicationDirectory() {
 }
 void PollInput() {
     keys.clear();buttons.clear();wheel=0;closeRequested=false;
+    textInput.clear();
     while(auto event=window->pollEvent()) handleEvent(*event,!testInput);
     for(const auto& event:injected) handleEvent(event,true);
     injected.clear();
@@ -160,6 +176,7 @@ bool IsKeyPressed(sf::Keyboard::Key key) {return keys.count(key)!=0;}
 bool IsMouseButtonPressed(sf::Mouse::Button button) {return buttons.count(button)!=0;}
 Vector2 GetMousePosition() {return mouse;}
 float GetMouseWheelMove() {return wheel;}
+const std::vector<sf::Event>& GetTextInput() {return textInput;}
 void EnableTestInput(bool enabled) {testInput=enabled;}
 void InjectEvent(const sf::Event& event) {injected.push_back(event);}
 Color Fade(Color c,float opacity) {c.a=static_cast<std::uint8_t>(255*std::clamp(opacity,0.0f,1.0f));return c;}
@@ -194,7 +211,12 @@ void UnloadShader(Shader& shader) {shader={};}
 void BeginShaderMode(Shader shader) {states.shader=shader.native.get();}
 void EndShaderMode() {states.shader=nullptr;}
 void BeginDrawing() {target=window.get();}
-void EndDrawing() {window->display();frameTime=frameClock.restart().asSeconds();}
+void EndDrawing() {
+    sf::Clock timer;
+    window->display();
+    displayTime=timer.getElapsedTime().asSeconds();
+    frameTime=frameClock.restart().asSeconds();
+}
 void BeginTextureMode(RenderTexture2D rt) {canvas=rt.texture.render;target=canvas.get();}
 void EndTextureMode() {canvas->display();canvas.reset();target=window.get();}
 void ClearBackground(Color color) {target->clear(color);}
@@ -230,7 +252,8 @@ Vector2 MeasureTextEx(const Font& font,const char* value,float size,float spacin
 void DrawTextEx(const Font& font,const char* value,Vector2 position,float size,float spacing,Color color) {
     auto& text = cachedText(font, value, size, spacing);
     // Align all strings by font ascent, rather than their individual glyph bounds.
-    const float ascent=font.data->font.getGlyph(U'H',text.getCharacterSize(),false).bounds.position.y+text.getCharacterSize();
+    const auto characterSize = text.getCharacterSize();
+    const float ascent = font.data->font.getGlyph(U'H', characterSize, false).bounds.position.y + characterSize;
     text.setPosition({position.x,position.y-ascent});text.setFillColor(color);target->draw(text,states);
 }
 void DrawRectangle(int x,int y,int w,int h,Color color) {sf::RectangleShape shape({float(w),float(h)});shape.setPosition({float(x),float(y)});shape.setFillColor(color);target->draw(shape,states);}

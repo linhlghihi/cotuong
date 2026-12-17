@@ -1,4 +1,5 @@
 #include "ui/GameUI.h"
+#include <SFML/Window/Clipboard.hpp>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -16,6 +17,17 @@ constexpr Color DisabledText{163, 139, 81, 255};
 constexpr Color Border{128, 91, 53, 255};
 constexpr float Width = 1600;
 constexpr float Height = 900;
+constexpr std::size_t MaxSaveNameLength = 60;
+constexpr char32_t NameSpaces[] = U" \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000";
+std::string utf8(const std::u32string& value) {
+    const auto bytes = sf::String(value).toUtf8();
+    return {bytes.begin(), bytes.end()};
+}
+bool nameCharacter(char32_t character) {
+    return ((character >= U' ' && character <= U'~') || (character >= 0xa0 && character <= 0x10ffff)) &&
+        character != U'\u2028' && character != U'\u2029' && !(character >= 0xd800 && character <= 0xdfff) &&
+        !(character >= 0xf700 && character <= 0xf8ff);
+}
 std::string clockText(double seconds, bool limited) {
     if (!limited) return "-- : --";
     int total = static_cast<int>(std::ceil(seconds));
@@ -106,9 +118,10 @@ void GameUI::background(bool menu) {
         DrawRectangleRoundedLinesEx({16, 16, Width - 32, Height - 32}, 0.025f, 8, 2, Border);
         return;
     }
-    DrawLine(48, 78, 1552, 78, Border);
-    text("CỜ TƯỚNG", 56, 29, 25, TextYellow);
-    text("CHƠI CỜ TƯỚNG", 1115, 35, 16, TextYellow);
+    if (screen_ == Screen::Slots) {
+        text("Esc: trở lại   •   F11: toàn màn hình", 56, 868, 24, TextYellow);
+        return;
+    }
     text("Chuột: chọn quân, sau đó chọn ô muốn đi.", 56, 836, 24, TextYellow);
     text(screen_ == Screen::Playing
         ? "WASD: di chuyển   •   Enter: chọn   •   Esc: bỏ chọn / tạm dừng   •   F11: toàn màn hình"
@@ -127,6 +140,41 @@ void GameUI::openScreen(Screen screen) {
     if (game_) { game_->pause(true); stopAI(); }
     returnScreen_ = screen_;
     screen_ = screen;
+}
+std::filesystem::path GameUI::slotPath(int slot) const {
+    return userDirectory_ / ("slot" + std::to_string(slot + 1) + ".ctg");
+}
+void GameUI::openSlots(bool saving) {
+    saving_ = saving;
+    slotPage_ = 0;
+    saveName_.clear();
+    for (int slot = 0; slot < SlotCount; ++slot) {
+        auto& name = slotNames_[slot];
+        name.reset();
+        try {
+            const auto path = slotPath(slot);
+            if (std::filesystem::exists(path)) {
+                name = GameStore::savedName(path);
+                if (name->empty()) name = "Ván cờ đã lưu";
+            }
+        } catch (const std::exception&) { name = "Tệp lưu không đọc được"; }
+    }
+    openScreen(Screen::Slots);
+}
+void GameUI::editSaveName() {
+    const auto append = [&](char32_t character) {
+        if (saveName_.size() < MaxSaveNameLength && nameCharacter(character)) saveName_ += character;
+    };
+    for (const auto& event : GetTextInput()) {
+        if (const auto* typed = event.getIf<sf::Event::TextEntered>()) append(typed->unicode);
+        else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
+            if (key->code == sf::Keyboard::Key::Backspace) {
+                if (!saveName_.empty()) saveName_.pop_back();
+            } else {
+                for (char32_t character : sf::Clipboard::getString().toUtf32()) append(character);
+            }
+        }
+    }
 }
 void GameUI::openDialog(Dialog dialog) {
     if (dialog_ != Dialog::None) return;
@@ -210,9 +258,9 @@ void GameUI::drawMenu() {
     if (button({115, 537, 340, 52}, "Tiếp tục ván đang chơi", false, game_ != nullptr)) {
         screen_ = Screen::Playing; game_->pause(false); replayPly_ = -1;
     }
-    if (button({115, 604, 160, 49}, "Tải ván cờ")) { saving_ = false; openScreen(Screen::Slots); }
+    if (button({115, 604, 160, 49}, "Tải ván cờ")) openSlots(false);
     if (button({290, 604, 165, 49}, "Cài đặt")) openScreen(Screen::Settings);
-    if (button({115, 668, 340, 49}, "About")) openScreen(Screen::About);
+    if (button({115, 668, 340, 49}, "Giới thiệu")) openScreen(Screen::About);
     if (button({115, 732, 340, 49}, "Thoát")) openDialog(Dialog::Quit);
     DrawCircleLines(1130, 440, 184, Fade(Gold, 0.3f));
     DrawCircleLines(1130, 440, 174, Fade(Gold, 0.2f));
@@ -227,7 +275,7 @@ void GameUI::drawMenu() {
 void GameUI::drawAbout() {
     constexpr Color Cream{239, 225, 184, 255};
     constexpr Color Credits{220, 255, 159, 255};
-    centered("ABOUT", {280, 45, 1040, 140}, 100, Cream);
+    centered("GIỚI THIỆU", {280, 45, 1040, 140}, 100, Cream);
 
     const Rectangle card{280, 215, 1040, 615};
     DrawRectangleRounded(card, 0.025f, 8, Color{45, 17, 24, 165});
@@ -350,8 +398,8 @@ void GameUI::drawPlaying() {
         centered(std::to_string(replayPly_) + " / " + std::to_string(history.size()), {1185, 637, 210, 40}, 19, TextYellow);
         if (button({1410, 637, 110, 40}, "Sau", false, replayPly_ < static_cast<int>(history.size()))) ++replayPly_;
     } else {
-        if (button({1062, 637, 222, 40}, "Lưu ván cờ", false, !animation_)) { saving_ = true; openScreen(Screen::Slots); }
-        if (button({1300, 637, 222, 40}, "Tải ván cờ", false, !animation_)) { saving_ = false; openScreen(Screen::Slots); }
+        if (button({1062, 637, 222, 40}, "Lưu ván cờ", false, !animation_)) openSlots(true);
+        if (button({1300, 637, 222, 40}, "Tải ván cờ", false, !animation_)) openSlots(false);
     }
     if (button({1062, 692, 460, 40}, "Đề nghị hòa", false, !game_->config().versusAI && game_->status() == GameStatus::Playing && !animation_)) openDialog(Dialog::Draw);
     text("Lặp thế ba lần: hòa.", 1062, 754, 20, TextYellow);
@@ -411,28 +459,69 @@ void GameUI::drawSettings() {
     audio_.volumes(musicVolume_, effectsVolume_);
 }
 void GameUI::drawSlots() {
-    panel({360, 150, 880, 620});
-    text(saving_ ? "Lưu ván cờ" : "Tải ván cờ", 405, 192, 36, TextYellow);
-    text(saving_ ? "Chọn ô lưu. Bản cũ được thay thế khi lưu thành công." : "Ván cờ được khôi phục cùng lịch sử và đồng hồ.", 405, 251, 21, TextYellow);
-    for (int slot = 1; slot <= 3; ++slot) {
-        auto path = userDirectory_ / ("slot" + std::to_string(slot) + ".ctg");
-        bool exists = std::filesystem::exists(path);
-        float top = 320 + (slot - 1) * 96.0f;
-        text("0" + std::to_string(slot), 415, top + 10, 30, TextYellow);
-        text(exists ? "Ván cờ đã lưu" : "Ô lưu trống", 485, top + 17, 21, TextYellow);
-        if (button({945, top, 235, 55}, saving_ ? "Lưu vào ô này" : "Tải ván", saving_, saving_ || exists)) {
+    panel({360, 143, 880, 648});
+    text(saving_ ? "Lưu ván cờ" : "Tải ván cờ", 405, 171, 36, TextYellow);
+    const auto nameStart = saveName_.find_first_not_of(NameSpaces);
+    if (saving_) {
+        text("Tên ván cờ", 405, 221, 20, Muted);
+        const Rectangle field{405, 248, 775, 44};
+        DrawRectangleRounded(field, 0.14f, 6, Ink);
+        DrawRectangleRoundedLinesEx(field, 0.14f, 6, 1, dialog_ == Dialog::None ? Gold : Border);
+        if (saveName_.empty()) text("Nhập tên ván để lưu", 418, 259, 22, DisabledText);
+        else {
+            auto name = utf8(saveName_);
+            if (dialog_ == Dialog::None) name += '|';
+            const float nameWidth = MeasureTextEx(resources_.font(), name.c_str(), 22, 0.3f).x;
+            const float left = std::min(418.0f, 1165.0f - nameWidth);
+            BeginScissorMode(418, 251, 748, 38);
+            text(name, left, 259, 22, TextYellow);
+            EndScissorMode();
+        }
+        text("Chọn ô trống để lưu, hoặc ghi đè một ván đã lưu.", 405, 309, 19, Muted);
+    } else {
+        text("Chọn ván đã lưu để khôi phục lịch sử và đồng hồ.", 405, 231, 21, Muted);
+    }
+    for (int row = 0; row < SlotsPerPage; ++row) {
+        const int slot = slotPage_ * SlotsPerPage + row;
+        const auto& name = slotNames_[slot];
+        const float top = 346 + row * 75.0f;
+        DrawRectangleRounded({405, top, 775, 57}, 0.12f, 6, {54, 25, 22, 255});
+        centered(std::to_string(slot + 1), {407, top, 66, 57}, 24, Muted);
+        std::string label = name.value_or("Ô lưu trống");
+        if (MeasureTextEx(resources_.font(), label.c_str(), 21, 0.3f).x > 470) {
+            auto shortened = sf::String::fromUtf8(label.begin(), label.end()).toUtf32();
+            do {
+                shortened.pop_back();
+                label = utf8(shortened) + "…";
+            } while (MeasureTextEx(resources_.font(), label.c_str(), 21, 0.3f).x > 470);
+        }
+        text(label, 483, top + 17, 21, name ? TextYellow : DisabledText);
+        const bool enabled = saving_ ? nameStart != std::u32string::npos : name.has_value();
+        if (button({973, top + 6, 195, 45}, saving_ ? (name ? "Ghi đè" : "Lưu ván") : "Tải ván",
+            saving_ && !name, enabled)) {
             try {
-                if (saving_) { GameStore::save(*game_, path); notify("Đã lưu ván cờ."); }
-                else {
+                const auto path = slotPath(slot);
+                if (saving_) {
+                    const auto nameEnd = saveName_.find_last_not_of(NameSpaces);
+                    GameStore::save(*game_, path, utf8(saveName_.substr(nameStart, nameEnd - nameStart + 1)));
+                    notify("Đã lưu ván cờ vào ô " + std::to_string(slot + 1) + ".");
+                } else {
                     auto loaded = GameStore::load(path);
                     stopAI(); game_ = std::move(loaded); selected_.reset(); legal_.clear(); animation_.reset(); effects_.clear(); historyOffset_ = 0;
                     notify("Đã khôi phục ván cờ.");
                 }
                 screen_ = Screen::Playing; game_->pause(false); replayPly_ = -1;
+                return;
             } catch (const std::exception& error) { notify(std::string("Không thể xử lý tệp: ") + error.what()); }
         }
     }
-    if (button({405, 670, 775, 48}, "Trở lại")) {
+    constexpr int PageCount = SlotCount / SlotsPerPage;
+    const bool previousPage = button({405, 657, 180, 44}, "Trang trước", false, slotPage_ > 0);
+    const bool nextPage = button({1000, 657, 180, 44}, "Trang sau", false, slotPage_ + 1 < PageCount);
+    centered("Trang " + std::to_string(slotPage_ + 1) + " / " + std::to_string(PageCount), {585, 657, 415, 44}, 21, Muted);
+    if (previousPage) --slotPage_;
+    if (nextPage) ++slotPage_;
+    if (button({405, 721, 775, 44}, "Trở lại")) {
         screen_ = returnScreen_;
         if (game_ && screen_ == Screen::Playing) game_->pause(screenWasPaused_);
     }
@@ -461,7 +550,9 @@ void GameUI::frame(float elapsed) {
     messageAge_ = std::max(0.0f, messageAge_ - elapsed);
     audio_.update();
     if (IsKeyPressed(KEY_F11)) ToggleFullscreen();
-    if (IsKeyPressed(KEY_Q) || WindowShouldClose()) openDialog(Dialog::Quit);
+    const bool editingName = screen_ == Screen::Slots && saving_ && dialog_ == Dialog::None;
+    if ((!editingName && IsKeyPressed(KEY_Q)) || WindowShouldClose()) openDialog(Dialog::Quit);
+    if (editingName && dialog_ == Dialog::None) editSaveName();
     if (IsKeyPressed(KEY_ESCAPE)) {
         if (dialog_ != Dialog::None) { dialog_ = Dialog::None; if (game_ && screen_ == Screen::Playing) game_->pause(dialogWasPaused_); }
         else if (screen_ == Screen::Playing && selected_) { selected_.reset(); legal_.clear(); }
