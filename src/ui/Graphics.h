@@ -4,6 +4,7 @@
 #include <SFML/Graphics.hpp>
 #include <SFML/Audio.hpp>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace chess::ui {
@@ -53,6 +54,9 @@ bool IsMouseButtonPressed(sf::Mouse::Button button);
 Vector2 GetMousePosition();
 float GetMouseWheelMove();
 const std::vector<sf::Event>& GetTextInput();
+bool UpdateNativeTextField(Rectangle bounds, float textSize, std::u32string& value,
+    bool (*acceptsCharacter)(char32_t), std::size_t maxLength);
+void CloseNativeTextField();
 // Tests inject actual SFML event types through the same handler as OS events.
 void EnableTestInput(bool enabled);
 void InjectEvent(const sf::Event& event);

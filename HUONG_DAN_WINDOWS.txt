@@ -1,0 +1,29 @@
+GAME_CT – bản tối ưu giao diện và chẩn đoán Windows
+
+1. Giải nén vào thư mục mới, mở GAME_CT.sln.
+2. Chọn Release | x64, đặt GAME_CT làm Startup Project, Rebuild Solution.
+3. Chạy build\vs\x64\Release\cotuong.exe và thử menu/bàn cờ.
+4. Nếu vẫn giật, đóng game rồi nhấp đúp RUN_COMPATIBLE.cmd ở thư mục gốc.
+   Chế độ này tắt VSync và MSAA, giữ giới hạn 60 FPS; không thay cài đặt đã lưu.
+5. Nếu vẫn lag, nhấp đúp DIAGNOSE_WINDOWS.cmd, giữ cửa sổ game hiển thị.
+   Script chạy 6 lượt: menu/bàn cờ với mặc định, tắt VSync, tắt VSync + MSAA.
+   Mỗi lượt tự đóng sau 300 khung hình; máy quá chậm sẽ mất lâu hơn.
+   Gửi file performance-windows.txt được tạo cạnh script.
+   Báo cáo gồm tên GPU/driver và số liệu hiệu năng, không gồm nội dung ván đã lưu.
+
+Thay đổi:
+- Chỉ dùng VSync hoặc bộ giới hạn FPS, không dùng hai cơ chế cùng lúc.
+- Tái sử dụng bố cục chữ; bộ nhớ đệm giới hạn 1024 mục và xóa khi bỏ font.
+- Dựng hình học nút bo góc một lần sau khi đặt đủ điểm.
+- --smoke đo 270 khung hình sau 30 khung hình khởi động, báo FPS, p95,
+  khung hình chậm nhất và thời gian trong/ngoài display().
+- --no-vsync và --no-msaa dùng để đối chiếu các chế độ đồ họa.
+
+Giới hạn phép đo:
+Thời gian ngoài display() gồm xử lý game và gửi lệnh vẽ; có thể bao gồm chờ driver.
+Thời gian trong display() gồm chờ đồng bộ, giới hạn FPS và driver, không phải GPU time thuần.
+Báo cáo không đo độ trễ mạng/TeamViewer. So sánh khi dùng trực tiếp máy Windows.
+
+Đã kiểm tra trên macOS: build thành công; 63 kiểm tra core, 57 kiểm tra UI đều đạt;
+ảnh bàn cờ thử nghiệm trước/sau giống từng pixel. Chưa build/chạy trên Windows,
+chưa xác nhận nguyên nhân cuối cùng hoặc khẳng định hết lag trên máy Windows của bạn.

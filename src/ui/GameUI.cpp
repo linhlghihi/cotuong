@@ -17,6 +17,7 @@ constexpr Color DisabledText{163, 139, 81, 255};
 constexpr Color Border{128, 91, 53, 255};
 constexpr float Width = 1600;
 constexpr float Height = 900;
+constexpr Rectangle SaveNameField{405, 248, 775, 44};
 constexpr std::size_t MaxSaveNameLength = 60;
 constexpr char32_t NameSpaces[] = U" \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000";
 std::string utf8(const std::u32string& value) {
@@ -270,7 +271,6 @@ void GameUI::drawMenu() {
         const float width = hero.width * scale, height = hero.height * scale;
         textureFill(hero, {1130 - width / 2, 440 - height / 2, width, height});
     }
-    centered("Chơi với máy hoặc chơi hai người", {850, 667, 560, 40}, 23, TextYellow);
 }
 void GameUI::drawAbout() {
     constexpr Color Cream{239, 225, 184, 255};
@@ -458,17 +458,18 @@ void GameUI::drawSettings() {
     }
     audio_.volumes(musicVolume_, effectsVolume_);
 }
-void GameUI::drawSlots() {
+void GameUI::drawSlots(bool nativeNameField) {
     panel({360, 143, 880, 648});
     text(saving_ ? "Lưu ván cờ" : "Tải ván cờ", 405, 171, 36, TextYellow);
     const auto nameStart = saveName_.find_first_not_of(NameSpaces);
     if (saving_) {
         text("Tên ván cờ", 405, 221, 20, Muted);
-        const Rectangle field{405, 248, 775, 44};
-        DrawRectangleRounded(field, 0.14f, 6, Ink);
-        DrawRectangleRoundedLinesEx(field, 0.14f, 6, 1, dialog_ == Dialog::None ? Gold : Border);
-        if (saveName_.empty()) text("Nhập tên ván để lưu", 418, 259, 22, DisabledText);
-        else {
+        DrawRectangleRounded(SaveNameField, 0.14f, 6, Ink);
+        DrawRectangleRoundedLinesEx(SaveNameField, 0.14f, 6, 1, dialog_ == Dialog::None ? Gold : Border);
+        if (!nativeNameField && saveName_.empty()) {
+            if (dialog_ == Dialog::None) DrawRectangle(418, 258, 2, 24, TextYellow);
+            text("Nhập tên ván cờ", 428, 259, 22, DisabledText);
+        } else if (!nativeNameField) {
             auto name = utf8(saveName_);
             if (dialog_ == Dialog::None) name += '|';
             const float nameWidth = MeasureTextEx(resources_.font(), name.c_str(), 22, 0.3f).x;
@@ -477,7 +478,9 @@ void GameUI::drawSlots() {
             text(name, left, 259, 22, TextYellow);
             EndScissorMode();
         }
-        text("Chọn ô trống để lưu, hoặc ghi đè một ván đã lưu.", 405, 309, 19, Muted);
+        text(nameStart == std::u32string::npos
+            ? "Nhập tên ván cờ để bật nút lưu."
+            : "Chọn ô trống để lưu, hoặc ghi đè một ván đã lưu.", 405, 309, 19, Muted);
     } else {
         text("Chọn ván đã lưu để khôi phục lịch sử và đồng hồ.", 405, 231, 21, Muted);
     }
@@ -549,10 +552,9 @@ void GameUI::frame(float elapsed) {
     ambientAge_ += elapsed;
     messageAge_ = std::max(0.0f, messageAge_ - elapsed);
     audio_.update();
-    if (IsKeyPressed(KEY_F11)) ToggleFullscreen();
+    const bool toggleFullscreen = IsKeyPressed(KEY_F11);
     const bool editingName = screen_ == Screen::Slots && saving_ && dialog_ == Dialog::None;
     if ((!editingName && IsKeyPressed(KEY_Q)) || WindowShouldClose()) openDialog(Dialog::Quit);
-    if (editingName && dialog_ == Dialog::None) editSaveName();
     if (IsKeyPressed(KEY_ESCAPE)) {
         if (dialog_ != Dialog::None) { dialog_ = Dialog::None; if (game_ && screen_ == Screen::Playing) game_->pause(dialogWasPaused_); }
         else if (screen_ == Screen::Playing && selected_) { selected_.reset(); legal_.clear(); }
@@ -571,6 +573,15 @@ void GameUI::frame(float elapsed) {
     }
     float scale = std::min(GetScreenWidth() / Width, GetScreenHeight() / Height);
     Vector2 offset{(GetScreenWidth() - Width * scale) / 2, (GetScreenHeight() - Height * scale) / 2};
+    bool nativeNameField = false;
+    if (screen_ == Screen::Slots && saving_ && dialog_ == Dialog::None) {
+        const Rectangle bounds{offset.x + (SaveNameField.x + 9) * scale, offset.y + SaveNameField.y * scale,
+            (SaveNameField.width - 18) * scale, SaveNameField.height * scale};
+        nativeNameField = UpdateNativeTextField(bounds, 22 * scale, saveName_, nameCharacter, MaxSaveNameLength);
+        if (!nativeNameField) editSaveName();
+    } else {
+        CloseNativeTextField();
+    }
     Vector2 realMouse = GetMousePosition();
     mouse_ = {(realMouse.x - offset.x) / scale, (realMouse.y - offset.y) / scale};
     BeginTextureMode(canvas_);
@@ -581,7 +592,7 @@ void GameUI::frame(float elapsed) {
         case Screen::Setup: drawSetup(); break;
         case Screen::Playing: drawPlaying(); break;
         case Screen::Settings: drawSettings(); break;
-        case Screen::Slots: drawSlots(); break;
+        case Screen::Slots: drawSlots(nativeNameField); break;
     }
     if (messageAge_ > 0) {
         DrawRectangleRounded({370, 82, 860, 34}, 0.15f, 6, Ink);
@@ -595,5 +606,7 @@ void GameUI::frame(float elapsed) {
     DrawTexturePro(canvas_.texture, {0, 0, Width, Height}, {offset.x, offset.y, Width * scale, Height * scale}, {0, 0}, 0, WHITE);
     if (bloom_ && shaderReady_) EndShaderMode();
     EndDrawing();
+    if (nativeNameField && screen_ != Screen::Slots) CloseNativeTextField();
+    if (toggleFullscreen) ToggleFullscreen();
 }
 }

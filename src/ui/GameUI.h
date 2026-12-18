@@ -85,7 +85,7 @@ private:
     void drawSetup();
     void drawPlaying();
     void drawSettings();
-    void drawSlots();
+    void drawSlots(bool nativeNameField);
     void drawDialog();
     void background(bool menu);
     void text(const std::string& value, float x, float y, float size, Color color) const;

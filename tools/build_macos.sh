@@ -35,9 +35,9 @@ trap 'rm -rf "$build_temp"' EXIT
 core_sources=()
 ui_sources=()
 while IFS= read -r -d '' file; do core_sources+=("$file"); done < <(find "$project_root/src/core" "$project_root/src/ai" "$project_root/src/storage" -name '*.cpp' -type f -print0)
-while IFS= read -r -d '' file; do ui_sources+=("$file"); done < <(find "$project_root/src/ui" -name '*.cpp' -type f -print0)
+while IFS= read -r -d '' file; do ui_sources+=("$file"); done < <(find "$project_root/src/ui" -type f \( -name '*.cpp' -o -name '*.mm' \) -print0)
 flags=(-isysroot "$macos_sdk" -std=c++17 -O2 -Wall -Wextra -Wpedantic -pthread -I "$project_root/src")
-sfml_flags=(-I "$sfml_prefix/include" -L "$sfml_prefix/lib" "-Wl,-rpath,$sfml_prefix/lib" -lsfml-graphics -lsfml-window -lsfml-audio -lsfml-system)
+sfml_flags=(-I "$sfml_prefix/include" -L "$sfml_prefix/lib" "-Wl,-rpath,$sfml_prefix/lib" -lsfml-graphics -lsfml-window -lsfml-audio -lsfml-system -framework AppKit)
 echo "Building macOS game with Apple Clang and SFML..."
 "$compiler" "${flags[@]}" "${core_sources[@]}" "${ui_sources[@]}" "$project_root/src/app/main.cpp" "${sfml_flags[@]}" -o "$build_temp/cotuong"
 cp -R "$project_root/assets" "$build_temp/assets"

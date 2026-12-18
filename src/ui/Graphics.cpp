@@ -23,6 +23,11 @@
 #endif
 
 namespace chess::ui {
+#if defined(__APPLE__)
+bool UpdateMacTextField(sf::WindowHandle handle, sf::Vector2u renderSize, Rectangle bounds, float textSize, std::u32string& value,
+    bool (*acceptsCharacter)(char32_t), std::size_t maxLength);
+#endif
+
 struct FontData {
     struct TextEntry {
         sf::Text text;
@@ -130,7 +135,7 @@ void InitWindow(int width,int height,const char* title) {
     configureWindow(); target=window.get(); states=sf::RenderStates{};
     closeRequested=false; fullscreen=false; (void)frameClock.restart();
 }
-void CloseWindow() { canvas.reset(); target=nullptr; window.reset(); keys.clear(); buttons.clear(); injected.clear(); textInput.clear(); }
+void CloseWindow() { CloseNativeTextField(); canvas.reset(); target=nullptr; window.reset(); keys.clear(); buttons.clear(); injected.clear(); textInput.clear(); }
 void SetWindowSize(int w,int h) {
     window->setSize({unsigned(w),unsigned(h)});
     window->setView(sf::View(sf::FloatRect{{0,0},{float(w),float(h)}}));
@@ -139,6 +144,7 @@ void SetWindowMinSize(int w,int h) { minimumSize={unsigned(w),unsigned(h)};windo
 void SetExitKey(sf::Keyboard::Key key) {exitKey=key;}
 void SetTargetFPS(int value) {fps=unsigned(std::max(0,value));if(window)window->setFramerateLimit((flags & FLAG_VSYNC_HINT) ? 0 : fps);}
 void ToggleFullscreen() {
+    CloseNativeTextField();
     if(!fullscreen) windowedSize=window->getSize();
     fullscreen=!fullscreen;
     window->create(fullscreen?sf::VideoMode::getDesktopMode():sf::VideoMode(windowedSize),windowTitle,sf::Style::Default,fullscreen?sf::State::Fullscreen:sf::State::Windowed);
@@ -177,6 +183,18 @@ bool IsMouseButtonPressed(sf::Mouse::Button button) {return buttons.count(button
 Vector2 GetMousePosition() {return mouse;}
 float GetMouseWheelMove() {return wheel;}
 const std::vector<sf::Event>& GetTextInput() {return textInput;}
+bool UpdateNativeTextField([[maybe_unused]] Rectangle bounds, [[maybe_unused]] float textSize,
+    [[maybe_unused]] std::u32string& value, [[maybe_unused]] bool (*acceptsCharacter)(char32_t),
+    [[maybe_unused]] std::size_t maxLength) {
+#if defined(__APPLE__)
+    if (!testInput) return UpdateMacTextField(window->getNativeHandle(), window->getSize(), bounds, textSize,
+        value, acceptsCharacter, maxLength);
+#endif
+    return false;
+}
+#if !defined(__APPLE__)
+void CloseNativeTextField() {}
+#endif
 void EnableTestInput(bool enabled) {testInput=enabled;}
 void InjectEvent(const sf::Event& event) {injected.push_back(event);}
 Color Fade(Color c,float opacity) {c.a=static_cast<std::uint8_t>(255*std::clamp(opacity,0.0f,1.0f));return c;}
